@@ -359,6 +359,7 @@
       let wheelTimer;
       let wheelOrigin = 0;
       let touchStart = null;
+      let settlingTouch = false;
 
       function render() {
         const nextActive = ((Math.round(position) % count) + count) % count;
@@ -384,7 +385,7 @@
         lastFrameTime = time;
         // A critically damped spring retains velocity when the scroll target changes.
         const displacement = position - target;
-        const spring = .012;
+        const spring = settlingTouch ? .018 : .012;
         const decay = Math.exp(-spring * elapsed);
         const impulse = velocity + spring * displacement;
         const settled = reducedMotion.matches
@@ -392,6 +393,7 @@
         position = settled ? target : target + (displacement + impulse * elapsed) * decay;
         velocity = settled ? 0 : (velocity - spring * impulse * elapsed) * decay;
         render();
+        if (settled) settlingTouch = false;
         frame = settled ? 0 : requestAnimationFrame(animate);
       }
 
@@ -437,7 +439,10 @@
 
       stage.addEventListener('pointerdown', event => {
         if (event.pointerType !== 'touch' || !event.isPrimary) return;
-        touchStart = { id: event.pointerId, x: event.clientX, y: event.clientY, dragging: false };
+        touchStart = {
+          id: event.pointerId, x: event.clientX, y: event.clientY,
+          lastX: event.clientX, lastTime: event.timeStamp, speed: 0, dragging: false
+        };
         stage.setPointerCapture(event.pointerId);
       });
 
@@ -458,6 +463,11 @@
           frame = 0;
           velocity = 0;
         }
+        const elapsed = Math.max(1, event.timeStamp - gesture.lastTime);
+        const speed = -(event.clientX - gesture.lastX) / (elapsed * gesture.slideWidth);
+        gesture.speed = elapsed > 80 ? speed : gesture.speed * .5 + speed * .5;
+        gesture.lastX = event.clientX;
+        gesture.lastTime = event.timeStamp;
         if (reducedMotion.matches) return;
         position = gesture.startPosition - Math.max(-1, Math.min(1, x / gesture.slideWidth));
         if (!frame) {
@@ -475,9 +485,18 @@
         if (!gesture.dragging) return;
         cancelAnimationFrame(frame);
         frame = 0;
-        const x = event.clientX - gesture.x;
-        const direction = event.type === 'pointerup' && Math.abs(x) >= 16 ? -Math.sign(x) : 0;
-        moveTo(gesture.origin + direction);
+        const released = event.type === 'pointerup';
+        const fresh = event.timeStamp - gesture.lastTime < 80;
+        const speed = released && fresh ? gesture.speed : 0;
+        const travel = -(event.clientX - gesture.x) / gesture.slideWidth;
+        const projected = gesture.startPosition + travel + speed * 125 - gesture.origin;
+        const direction = released && Math.abs(projected) >= .23 ? Math.sign(projected) : 0;
+        const next = gesture.origin + direction;
+        velocity = Math.sign(speed) === Math.sign(next - position)
+          ? Math.sign(speed) * Math.min(Math.abs(speed), .018 * Math.abs(next - position))
+          : 0;
+        settlingTouch = true;
+        moveTo(next);
       }
 
       stage.addEventListener('pointerup', finishTouch);
