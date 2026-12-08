@@ -24,6 +24,7 @@
         <h1>Transformative Redesign of SAAS Platform:<br>Process description</h1>
       </div>
       <div class="outcome-carousel" role="region" aria-label="Instapanel product screenshots">
+        <p class="carousel-swipe-hint">Swipe to see more screens</p>
         <div class="outcome-stage" id="outcome-slides" tabindex="0" aria-label="Screenshots. Use the left and right arrow keys to browse.">
           <img data-position="current" src="assets/instapanel-redesign-carousel-1.png" alt="Proposal with the task assignee menu open" width="2618" height="1862" decoding="async">
           <img data-position="next" aria-hidden="true" src="assets/instapanel-redesign-carousel-2.png" alt="Response review with feedback feed" width="2618" height="1851" decoding="async">
@@ -316,8 +317,8 @@
   <section class="case-contact" id="contact">
   <h2>Let’s make something<br>great together.</h2>
   <ul class="contact-links">
-    <li><a class="contact-link" href="https://www.linkedin.com/in/yulia-rupcheva/" target="_blank" rel="noopener noreferrer">LinkedIn <span aria-hidden="true">↗</span></a></li>
-    <li><button class="contact-link contact-email" type="button">Write me an email <span aria-hidden="true">↗</span></button></li>
+    <li><a class="contact-link" href="https://www.linkedin.com/in/yulia-rupcheva/" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
+    <li><button class="contact-link contact-email" type="button">Write me an email</button></li>
   </ul>
   <footer><span>© 2026 Yulia Rupcheva</span><a href="#">Back to top ↑</a></footer>
 </section>
@@ -426,18 +427,45 @@
       }, { passive: false });
 
       stage.addEventListener('pointerdown', event => {
-        if (event.pointerType === 'touch' && event.isPrimary) {
-          touchStart = { x: event.clientX, y: event.clientY };
-        }
+        if (event.pointerType !== 'touch' || !event.isPrimary) return;
+        touchStart = { id: event.pointerId, x: event.clientX, y: event.clientY, dragging: false };
+        stage.setPointerCapture(event.pointerId);
       });
-      stage.addEventListener('pointerup', event => {
-        if (!touchStart || !event.isPrimary) return;
+
+      stage.addEventListener('pointermove', event => {
+        if (touchStart?.id !== event.pointerId) return;
         const x = event.clientX - touchStart.x;
         const y = event.clientY - touchStart.y;
-        touchStart = null;
-        if (Math.abs(x) >= 35 && Math.abs(x) > Math.abs(y)) advance(x < 0 ? 1 : -1);
+        if (!touchStart.dragging) {
+          if (Math.abs(x) < 8 || Math.abs(x) <= Math.abs(y)) return;
+          touchStart.dragging = true;
+          touchStart.origin = Math.round(target);
+          clearTimeout(wheelTimer);
+          wheelTimer = undefined;
+          cancelAnimationFrame(frame);
+          frame = 0;
+          velocity = 0;
+        }
+        if (!reducedMotion.matches) {
+          const slideWidth = slides[0].offsetWidth * .78;
+          position = touchStart.origin - Math.max(-1, Math.min(1, x / slideWidth));
+          render();
+        }
       });
-      stage.addEventListener('pointercancel', () => { touchStart = null; });
+
+      function finishTouch(event) {
+        if (touchStart?.id !== event.pointerId) return;
+        const gesture = touchStart;
+        touchStart = null;
+        if (!gesture.dragging) return;
+        const x = event.clientX - gesture.x;
+        const direction = event.type === 'pointerup' && Math.abs(x) >= 16 ? -Math.sign(x) : 0;
+        moveTo(gesture.origin + direction);
+      }
+
+      stage.addEventListener('pointerup', finishTouch);
+      stage.addEventListener('pointercancel', finishTouch);
+      stage.addEventListener('lostpointercapture', finishTouch);
       render();
     })();
   </script>

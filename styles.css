@@ -611,3 +611,5 @@ body.homepage-card-experiment {
     margin-inline: 0;
   }
 }
+
+.contact-links .contact-link { border-bottom: 0; }

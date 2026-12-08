@@ -82,3 +82,5 @@
 }
 .case-contact .contact-email:hover { color: #999995; }
 .case-contact .contact-email:focus-visible { outline: 2px solid currentColor; outline-offset: 7px; }
+
+.case-contact .contact-links .contact-link { border-bottom: 0; }
