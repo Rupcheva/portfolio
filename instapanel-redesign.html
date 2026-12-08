@@ -442,23 +442,29 @@
       });
 
       stage.addEventListener('pointermove', event => {
-        if (touchStart?.id !== event.pointerId) return;
-        const x = event.clientX - touchStart.x;
-        const y = event.clientY - touchStart.y;
-        if (!touchStart.dragging) {
-          if (Math.abs(x) < 8 || Math.abs(x) <= Math.abs(y)) return;
-          touchStart.dragging = true;
-          touchStart.origin = Math.round(target);
+        const gesture = touchStart;
+        if (gesture?.id !== event.pointerId) return;
+        const x = event.clientX - gesture.x;
+        const y = event.clientY - gesture.y;
+        if (!gesture.dragging) {
+          if (Math.abs(x) <= Math.abs(y)) return;
+          gesture.dragging = true;
+          gesture.startPosition = position;
+          gesture.origin = Math.round(position);
+          gesture.slideWidth = slides[0].offsetWidth * .78;
           clearTimeout(wheelTimer);
           wheelTimer = undefined;
           cancelAnimationFrame(frame);
           frame = 0;
           velocity = 0;
         }
-        if (!reducedMotion.matches) {
-          const slideWidth = slides[0].offsetWidth * .78;
-          position = touchStart.origin - Math.max(-1, Math.min(1, x / slideWidth));
-          render();
+        if (reducedMotion.matches) return;
+        position = gesture.startPosition - Math.max(-1, Math.min(1, x / gesture.slideWidth));
+        if (!frame) {
+          frame = requestAnimationFrame(() => {
+            frame = 0;
+            render();
+          });
         }
       });
 
@@ -467,6 +473,8 @@
         const gesture = touchStart;
         touchStart = null;
         if (!gesture.dragging) return;
+        cancelAnimationFrame(frame);
+        frame = 0;
         const x = event.clientX - gesture.x;
         const direction = event.type === 'pointerup' && Math.abs(x) >= 16 ? -Math.sign(x) : 0;
         moveTo(gesture.origin + direction);
